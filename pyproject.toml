@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "driftguard"
+version = "1.0.0"
+description = "Zero-Downtime Database Schema Migration & Simulation Engine with multi-dialect SQL AST parser, cost-based query execution planner, constraint-aware synthetic data generator, and shadow-database replay simulator."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+driftguard = "driftguard.cli.main:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

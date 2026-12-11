@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DriftGuard — Zero-Downtime Migration &amp; Shadow Replay Studio</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-badge">DG</div>
+      <div>
+        <h1>DriftGuard Studio</h1>
+        <p class="subtitle">Offline Multi-Dialect AST Parser • Cost Planner • Synthetic Generator • Shadow Replay</p>
+      </div>
+    </div>
+    <div class="toolbar">
+      <label class="field-inline">
+        <span>Scenario</span>
+        <select id="scenarioSelect"></select>
+      </label>
+      <label class="field-inline">
+        <span>Dialect</span>
+        <select id="dialectSelect">
+          <option value="postgresql">PostgreSQL</option>
+          <option value="mysql">MySQL / InnoDB</option>
+          <option value="sqlite">SQLite 3</option>
+          <option value="mssql">MSSQL (T-SQL)</option>
+          <option value="oracle">Oracle SQL</option>
+        </select>
+      </label>
+      <label class="field-inline">
+        <span>Profile</span>
+        <select id="profileSelect">
+          <option value="strict">Strict</option>
+          <option value="production" selected>Production</option>
+          <option value="staging">Staging</option>
+          <option value="permissive">Permissive</option>
+        </select>
+      </label>
+      <label class="toggle-chip" title="Reject vs silently coerce lossy column casts during shadow execution">
+        <input type="checkbox" id="strictTypesToggle">
+        <span>Strict Types</span>
+      </label>
+      <button id="runSimBtn" class="btn-primary">Run Shadow Simulation</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="editor-column">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Baseline Schema DDL (v1)</h2>
+          <span class="badge" id="baselineBadge">Ready</span>
+        </div>
+        <textarea id="baselineSql" spellcheck="false"></textarea>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Migration SQL (v1 → v2)</h2>
+          <button id="expandBtn" class="btn-ghost">Synthesize Expand-Contract</button>
+        </div>
+        <textarea id="migrationSql" spellcheck="false"></textarea>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Application Queries (v1 Corpus)</h2>
+          <div class="row-controls">
+            <label>Rows <input type="number" id="synthRowsInput" value="35" min="5" max="300"></label>
+            <label>Seed <input type="number" id="seedInput" value="42"></label>
+          </div>
+        </div>
+        <textarea id="v1Queries" class="compact-area" spellcheck="false"></textarea>
+      </div>
+    </section>
+
+    <section class="results-column">
+      <nav class="tabs" id="tabNav">
+        <button class="tab active" data-tab="overview">Overview &amp; Verdict</button>
+        <button class="tab" data-tab="parity">Shadow Parity</button>
+        <button class="tab" data-tab="planner">Execution Plan</button>
+        <button class="tab" data-tab="locks">Lock Timeline</button>
+        <button class="tab" data-tab="expand">Expand &amp; Contract</button>
+        <button class="tab" data-tab="ast">AST &amp; Transpiler</button>
+        <button class="tab" data-tab="synth">Synthetic Data</button>
+      </nav>
+
+      <div id="tab-overview" class="tab-pane active">
+        <div class="kpi-grid" id="overviewKpis"></div>
+        <div class="split-cards">
+          <div class="card">
+            <h3>Data-Loss &amp; Safety Findings</h3>
+            <div id="dataLossList" class="findings-list">Run a simulation to inspect risks.</div>
+          </div>
+          <div class="card">
+            <h3>Rolling Compatibility &amp; Remediation</h3>
+            <div id="compatList" class="findings-list"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Schema Diff &amp; Rollback SQL</h3>
+          <pre id="rollbackSqlBox" class="code-box"></pre>
+        </div>
+      </div>
+
+      <div id="tab-parity" class="tab-pane">
+        <div class="kpi-grid" id="parityKpis"></div>
+        <div class="card">
+          <h3>Query Replay &amp; Result Parity Mismatches</h3>
+          <div id="mismatchTable"></div>
+        </div>
+        <div class="card">
+          <h3>SQLite :memory: Cross-Verification &amp; Integrity Breakdown</h3>
+          <pre id="integrityDetailBox" class="code-box"></pre>
+        </div>
+      </div>
+
+      <div id="tab-planner" class="tab-pane">
+        <div class="card">
+          <div class="panel-header">
+            <h3>Query Cost &amp; Physical Plan Explorer</h3>
+            <button id="planSingleBtn" class="btn-ghost">Explain First Query</button>
+          </div>
+          <input id="planQueryInput" class="single-input" type="text" placeholder="SELECT ... FROM ...">
+          <div class="svg-stage" id="planSvgContainer"></div>
+          <pre id="explainTextBox" class="code-box"></pre>
+        </div>
+        <div class="card">
+          <h3>Plan Regressions &amp; Index Advisor</h3>
+          <div id="regressionList"></div>
+        </div>
+      </div>
+
+      <div id="tab-locks" class="tab-pane">
+        <div class="kpi-grid" id="lockKpis"></div>
+        <div class="card">
+          <h3>DDL Lock Contention &amp; Rewrite Gantt Timeline</h3>
+          <div class="svg-stage" id="lockSvgContainer"></div>
+        </div>
+        <div class="card">
+          <h3>Per-Statement Lock &amp; Queue Starvation Breakdown</h3>
+          <div id="lockTable"></div>
+        </div>
+      </div>
+
+      <div id="tab-expand" class="tab-pane">
+        <div class="card">
+          <h3>4-Phase Zero-Downtime Expand-and-Contract Runbook</h3>
+          <pre id="expandContractBox" class="code-box"></pre>
+        </div>
+      </div>
+
+      <div id="tab-ast" class="tab-pane">
+        <div class="card">
+          <div class="panel-header">
+            <h3>Multi-Dialect AST &amp; Offline Transpiler</h3>
+            <div class="row-controls">
+              <select id="transpileTarget">
+                <option value="postgresql">To PostgreSQL</option>
+                <option value="mysql">To MySQL</option>
+                <option value="sqlite">To SQLite</option>
+                <option value="mssql">To MSSQL</option>
+                <option value="oracle">To Oracle</option>
+              </select>
+              <button id="parseAstBtn" class="btn-ghost">Parse &amp; Transpile</button>
+            </div>
+          </div>
+          <div class="split-cards">
+            <div>
+              <h4>Transpiled SQL</h4>
+              <pre id="transpiledSqlBox" class="code-box"></pre>
+            </div>
+            <div>
+              <h4>Parsed AST JSON</h4>
+              <pre id="astJsonBox" class="code-box"></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-synth" class="tab-pane">
+        <div class="card">
+          <div class="panel-header">
+            <h3>Constraint-Aware Synthetic Dataset Preview</h3>
+            <button id="genSynthBtn" class="btn-ghost">Generate Preview</button>
+          </div>
+          <div id="synthSummaryBox" class="findings-list"></div>
+          <pre id="synthSqlBox" class="code-box"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
