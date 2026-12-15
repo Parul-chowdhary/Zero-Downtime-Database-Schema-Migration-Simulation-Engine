@@ -119,6 +119,9 @@ class ExpandContractSynthesizer:
         batch_size: int = 5000,
     ) -> ExpandContractPlan:
         """Decompose unsafe DDL statements into Expand, Backfill, Switch, and Contract phases."""
+        if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size <= 0:
+            raise ValueError("batch_size must be a positive integer")
+
         dialect = baseline.dialect
         parsed = parse_sql(migration_sql, dialect=dialect, recover_errors=True)
         working = baseline.clone()

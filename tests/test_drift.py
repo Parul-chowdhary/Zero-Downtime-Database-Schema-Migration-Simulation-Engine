@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from driftguard.core.types import Dialect
 from driftguard.drift import (
     DataLossAnalyzer,
@@ -126,3 +128,18 @@ def test_rolling_compat_and_expand_contract_synthesis() -> None:
     assert "CONCURRENTLY" in sql_out
     assert "CREATE TRIGGER" in sql_out
     assert "Phase 4: CONTRACT" in sql_out
+
+
+@pytest.mark.parametrize("batch_size", [0, -1, True, 1.5])
+def test_expand_contract_rejects_invalid_batch_size(batch_size: object) -> None:
+    baseline = build_catalog_from_sql(
+        "CREATE TABLE items (id BIGINT PRIMARY KEY);",
+        Dialect.POSTGRESQL,
+    )
+
+    with pytest.raises(ValueError, match="batch_size must be a positive integer"):
+        ExpandContractSynthesizer().synthesize(
+            baseline,
+            "ALTER TABLE items ADD COLUMN label TEXT;",
+            batch_size=batch_size,
+        )
