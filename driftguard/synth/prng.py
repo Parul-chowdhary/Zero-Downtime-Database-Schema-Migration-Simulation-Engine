@@ -21,6 +21,16 @@ class DeterministicRNG:
             self._state = 0xD1B54A32D192ED03
         self._zipf_cache: dict[tuple[int, float], list[float]] = {}
 
+    def getstate(self) -> int:
+        """Return the current deterministic generator checkpoint."""
+        return self._state
+
+    def setstate(self, state: int) -> None:
+        """Restore a valid unsigned 64-bit generator checkpoint."""
+        if type(state) is not int or not 0 < state <= _MASK64:
+            raise ValueError("PRNG state must be a non-zero unsigned 64-bit integer")
+        self._state = state
+
     def next_u64(self) -> int:
         """Advance SplitMix64 state and return an unsigned 64-bit integer."""
         self._state = (self._state + 0x9E3779B97F4A7C15) & _MASK64
